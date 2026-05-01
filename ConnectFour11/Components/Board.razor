@@ -1,0 +1,102 @@
+﻿@inject GameState State
+
+<HeadContent>
+    <style>
+            :root {
+                --board-bg: yellow;
+                --player1: red;
+                --player2: blue;
+            }
+    </style>
+</HeadContent>
+
+<nav>
+    @for (byte i = 0; i < 7; i++)
+    {
+        var col = i;
+        <span title="Click to play a piece" @onclick="() => PlayPiece(col)">🔽</span>
+    }
+</nav>
+
+@* 상태 표시 영역 *@
+<article>
+    <span class="h4">@winnerMessage</span>
+    <button class="btn btn-primary" style="@ResetStyle" @onclick="ResetGame">Reset the game</button>
+    <br />
+    <span class="text-danger">@errorMessage</span>
+    <span class="text-info">@CurrentTurnText</span>
+</article>
+
+<div>
+    <div class="board">
+        @for (var i = 0; i < 42; i++)
+        {
+            <span class="container">
+                <span></span>
+            </span>
+        }
+    </div>
+    @for (var i = 0; i < 42; i++)
+    {
+        <span class="@pieces[i]"></span>
+    }
+</div>
+
+@code {
+    private string[] pieces = new string[42];
+    private string winnerMessage = string.Empty;
+    private string errorMessage = string.Empty;
+
+    // 현재 플레이어의 차례를 표시하는 속성
+    private string CurrentTurnText => (winnerMessage == string.Empty) ? $"Player {State.PlayerTurn}'s Turn" : "";
+
+    // 승리자가 있을 때만 리셋 버튼을 보이게 하는 스타일
+    private string ResetStyle => (winnerMessage == string.Empty) ? "display: none;" : "";
+
+    protected override void OnInitialized()
+    {
+        State.ResetBoard();
+    }
+
+    private void PlayPiece(byte col)
+    {
+        errorMessage = string.Empty; // 이전 에러 초기화
+
+        try
+        {
+            var player = State.PlayerTurn;
+            var turn = State.CurrentTurn;
+            var landingRow = State.PlayPiece(col);
+
+            // 동전 그래픽 추가
+            pieces[turn] = $"player{player} col{col} drop{landingRow}";
+
+            // 승리 확인 (Switch 식 사용)
+            winnerMessage = State.CheckForWin() switch
+            {
+                GameState.WinState.Player1_Wins => "Player 1 Wins!",
+                GameState.WinState.Player2_Wins => "Player 2 Wins!",
+                GameState.WinState.Tie => "It's a tie!",
+                _ => ""
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            // 열이 꽉 찼을 때의 에러 메시지 처리
+            errorMessage = ex.Message;
+        }
+        catch (InvalidOperationException ex)
+        {
+            // 게임이 이미 끝났을 때의 처리
+            errorMessage = ex.Message;
+        }
+    }
+
+    void ResetGame()
+    {
+        State.ResetBoard();
+        winnerMessage = string.Empty;
+        errorMessage = string.Empty;
+        pieces = new string[42];
+    }
+}
